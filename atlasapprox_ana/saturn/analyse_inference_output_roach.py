@@ -71,19 +71,8 @@ termite_full_names_dict = {
 
 
 if __name__ == "__main__":
-
-    parser = argparse.ArgumentParser(description="Analyse the output of SATURN.")
-    parser.add_argument(
-        "--n-macro",
-        type=int,
-        help="Number of macrogenes",
-        default=1300,
-    )
-    parser.add_argument(
-        "--n-hvg",
-        type=int,
-        help="Number of highly variable  genes",
-        default=3500,
+    parser = argparse.ArgumentParser(
+        description="Analyse the output of SATURN-xfer onto Cryptocercus."
     )
     parser.add_argument(
         "--species",
@@ -92,21 +81,9 @@ if __name__ == "__main__":
         help="Species that was inferred",
     )
     parser.add_argument(
-        "--epochs",
-        type=int,
-        help="Number of epochs in metric learning",
-        default=30,
-    )
-    parser.add_argument(
-        "--pretrain-epochs",
-        type=int,
-        help="Number of epochs in pretraining",
-        default=100,
-    )
-    parser.add_argument(
         "--kind",
-        choices=["pretrain", "final", "25", "50"],
-        default="final",
+        choices=["zeroshot", "finetuned"],
+        default="zeroshot",
         type=str,
         help="Whether to look at pretrained, intermediate, or final trained model output",
     )
@@ -585,9 +562,7 @@ if __name__ == "__main__":
         for ax, cell_type in zip(axs, cell_types_verify):
             groups = [
                 cell_type,
-            ] + list(
-                annotations.index[annotations["annotation"] == cell_type]
-            )[:1]
+            ] + list(annotations.index[annotations["annotation"] == cell_type])[:1]
             palette = {
                 key: (0.9, 0.9, 0.9, 0.001)
                 for key in adata.obs["ref_labels"].cat.categories

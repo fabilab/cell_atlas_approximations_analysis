@@ -636,55 +636,67 @@ if __name__ == "__main__":
             )
 
     if True:
-        print(
-            "Plot evidence of conserved and less conserved cell types between the two species"
-        )
+        print("Plot evidence of conserved and new cell types")
         # Load homology table
         termite_homolog_table_fn = (
             termite_h5ad_fdn.parent / "termite_dmel_gene_orthos_cell_type_transfer.ods"
         )
         termite_homolog_table = pd.read_excel(termite_homolog_table_fn, engine="odf")
+        termite_homolog_table.query(
+            "znev_cell_type in ['T1', 'oenocyte']",
+            inplace=True,
+        )
+        termite_homolog_table.query(
+            "znev_gene_id in ['Znev00002920', 'Znev00008233']",
+            inplace=True,
+        )
+        termite_homolog_table = termite_homolog_table.drop_duplicates(
+            subset=["znev_gene_id"]
+        )
 
         # Load original Znev counts and normalize to cptt
         original_znev_h5ad = termite_h5ad_fdn / "znev_prepared_for_SATURN-xfer.h5ad"
         adata_znev_orig = anndata.read_h5ad(original_znev_h5ad)
         sc.pp.normalize_total(adata_znev_orig, target_sum=1e4)
+        sc.pp.log1p(adata_znev_orig)
 
         # Load cptt dmel counts
         original_dmel_h5ad = (
             termite_h5ad_fdn.parent.parent / "dmel" / "dmel_cptt_for_znev_figure.h5ad"
         )
         adata_dmel_orig = anndata.read_h5ad(original_dmel_h5ad)
-
-        cell_types_verify = [
-            "fat cell",
-            "muscle cell",
-            "neuron",
-            "crystal cell",
-            "T1",
+        sc.pp.log1p(adata_dmel_orig)
+        # Rename cells to match the SATTURN-xfer output
+        adata_dmel_orig.obs_names = (
+            "d_melanogaster-"
+            + adata_dmel_orig.obs_names
+            + "-"
+            + adata_dmel_orig.obs["tissue"]
+        )
+        # Restrict drosophila to the cells that were used in the SATURN training
+        adata_dmel_orig = adata_dmel_orig[
+            adata_dmel_orig.obs_names.isin(adata.obs_names), :
         ]
-        for cell_type in cell_types_verify:
-            homology_rows = termite_homolog_table.loc[
-                termite_homolog_table["znev_cell_type"] == cell_type
-            ]
-            naxs = 1 + homology_rows.shape[0]
 
-            fig, axs = plt.subplots(
-                1, naxs, figsize=(4 * naxs, 4), sharex=True, sharey=True
-            )
-
-            ax = axs[0]
+        print("Plot conserved cell types")
+        fig, axs = plt.subplots(1, 3, figsize=(16, 5.4), sharex=True, sharey=True)
+        cell_types = ["muscle cell", "fat cell", "neuron"]
+        for ax, cell_type_znev in zip(axs, cell_types):
+            cell_type_dmel = annotations.at[cell_type_znev, "annotation"]
             groups = [
-                "znev-inf_" + cell_type,
-                "d_melanogaster_" + annotations.at[cell_type, "annotation"],
+                "znev-inf_" + cell_type_znev,
+                "d_melanogaster_" + cell_type_dmel,
             ]
             palette = {
                 key: (0.9, 0.9, 0.9, 0.001)
                 for key in adata.obs["labels"].cat.categories
             }
             palette["other"] = (0.9, 0.9, 0.9, 0.001)
-            palette[groups[0]] = tuple(list(to_rgba("goldenrod")[:3]) + [0.1])
-            palette[groups[1]] = tuple(list(to_rgba("tomato")[:3]) + [0.1])
+            palette[groups[0]] = tuple(list(to_rgba("goldenrod")[:3]) + [0.01])
+            palette[groups[1]] = tuple(list(to_rgba("tomato")[:3]) + [0.01])
+            # palette[groups[2]] = tuple(list(to_rgba("steelblue")[:3]) + [0.1])
+            # palette[groups[3]] = tuple(list(to_rgba("deeppink")[:3]) + [0.1])
+            # palette[groups[4]] = tuple(list(to_rgba("purple")[:3]) + [0.1])
 
             sc.pl.umap(
                 adata,
@@ -704,6 +716,13 @@ if __name__ == "__main__":
             # Remove NA
             legend_handles = legend_handles[:-1]
             legend_labels = legend_labels[:-1]
+            new_labels = []
+            for label in legend_labels:
+                if "znev-inf" in label:
+                    new_labels.append("Zootermopsis: " + label.split("_")[1])
+                else:
+                    new_labels.append("Drosophila: " + label.split("_")[2])
+            legend_labels = new_labels
             # Increase opacity
             for lh in legend_handles:
                 lh.set_alpha(1.0)
@@ -712,34 +731,155 @@ if __name__ == "__main__":
                 legend_labels,
                 loc="best",
                 fontsize=12,
+                frameon=True,
+            )
+            ax.set_title("")
+        fig.tight_layout()
+        if args.savefig:
+            fig.savefig(
+                f"../../figures/znev/umap_znev_drosophila_with_homologs_conserved.svg",
+            )
+            fig.savefig(
+                f"../../figures/znev/umap_znev_drosophila_with_homologs_conserved.png",
+                dpi=300,
+            )
+
+        print("Plot evidence of T1 vs oenocytes")
+        fig, axs = plt.subplots(2, 3, figsize=(16, 11), sharex=True, sharey=True)
+
+        # Species
+        ax = axs[0, 0]
+        sc.pl.umap(
+            adata,
+            color="species",
+            ax=ax,
+            add_outline=True,
+            size=35,
+            palette={
+                "d_melanogaster": "tomato",
+                "znev-inf": "goldenrod",
+            },
+            alpha=0.09,
+            legend_loc="lower right",
+            frameon=False,
+            zorder=4,
+        )
+        legend_handles, legend_labels = ax.get_legend_handles_labels()
+        species_conv = {
+            "znev-inf": "Zootermopsis nevadensis",
+            "d_melanogaster": "Drosophila melanogaster",
+        }
+        legend_labels = [species_conv[x] for x in legend_labels]
+        ax.legend(
+            legend_handles,
+            legend_labels,
+        )
+
+        # Cell types
+        cell_type_znev = "T1"
+        cell_type_dmel = annotations.at[cell_type_znev, "annotation"]
+        ax = axs[1, 0]
+        groups = [
+            "znev-inf_" + cell_type_znev,
+            "d_melanogaster_oenocyte",
+            # "d_melanogaster_adipocyte",
+            "d_melanogaster_epithelial",
+            # "d_melanogaster_crop",
+        ]
+        palette = {
+            key: (0.9, 0.9, 0.9, 0.001) for key in adata.obs["labels"].cat.categories
+        }
+        palette["other"] = (0.9, 0.9, 0.9, 0.001)
+        palette[groups[0]] = tuple(list(to_rgba("goldenrod")[:3]) + [0.1])
+        palette[groups[1]] = tuple(list(to_rgba("tomato")[:3]) + [0.1])
+        palette[groups[2]] = tuple(list(to_rgba("steelblue")[:3]) + [0.1])
+        # palette[groups[3]] = tuple(list(to_rgba("deeppink")[:3]) + [0.1])
+        # palette[groups[4]] = tuple(list(to_rgba("purple")[:3]) + [0.1])
+
+        sc.pl.umap(
+            adata,
+            color="labels",
+            ax=ax,
+            add_outline=True,
+            size=35,
+            groups=groups,
+            palette=palette,
+            na_color=palette["other"],
+            legend_loc="lower right",
+            frameon=False,
+            zorder=4,
+        )
+        # Curate legend
+        legend_handles, legend_labels = ax.get_legend_handles_labels()
+        # Remove NA
+        legend_handles = legend_handles[:-1]
+        legend_labels = legend_labels[:-1]
+        celltype_conv = {
+            "d_melanogaster_oenocyte": "Drosophila: oenocyte",
+            "d_melanogaster_epithelial": "Drosophila: epithelial",
+            "znev-inf_T1": "Zootermopsis: T1",
+        }
+        legend_labels = [celltype_conv[x] for x in legend_labels]
+        # Increase opacity
+        for lh in legend_handles:
+            lh.set_alpha(1.0)
+        legend_handles = [legend_handles[2], legend_handles[0], legend_handles[1]]
+        legend_labels = [legend_labels[2], legend_labels[0], legend_labels[1]]
+        ax.legend(
+            legend_handles,
+            legend_labels,
+            loc="best",
+            fontsize=12,
+            frameon=True,
+        )
+        ax.set_title("Cell type")
+
+        for ax_col, (_, homology_row) in zip(
+            axs.T[1:], termite_homolog_table.iterrows()
+        ):
+            znev_gene = homology_row["znev_gene_id"]
+            dmel_homolog = homology_row["dmel_gene_symbol"]
+
+            # znev gene expression
+            adata.obs["tmp_znev"] = np.nan
+            adata.obs.loc[adata_znev_orig.obs_names, "tmp_znev"] = (
+                adata_znev_orig[:, znev_gene].X.toarray().flatten()
+            )
+            sc.pl.umap(
+                adata,
+                color="tmp_znev",
+                ax=ax_col[0],
+                add_outline=True,
+                size=35,
+                cmap="viridis",
+                title=f"Zootermopsis: {znev_gene}",
                 frameon=False,
             )
-            ax.set_title("SATURN-xfer annotation")
 
-            for ax, (_, homology_row) in zip(axs[1:], homology_rows.iterrows()):
-                znev_gene = homology_row["znev_gene_id"]
-                dmel_homolog = homology_row["dmel_gene_symbol"]
-                adata.obs["tmp"] = 0
-                adata.obs.loc[adata_znev_orig.obs_names, "tmp"] = (
-                    adata_znev_orig[:, znev_gene].X.toarray().flatten()
-                )
-                sc.pl.umap(
-                    adata,
-                    color="tmp",
-                    ax=ax,
-                    add_outline=True,
-                    size=35,
-                    cmap="viridis",
-                    title=f"{znev_gene}->{dmel_homolog}",
-                )
-            del adata.obs["tmp"]
+            # dmel homolog expression
+            adata.obs["tmp_dmel"] = np.nan
+            adata.obs.loc[adata_dmel_orig.obs_names, "tmp_dmel"] = (
+                adata_dmel_orig[:, dmel_homolog].X.toarray().flatten()
+            )
+            sc.pl.umap(
+                adata,
+                color="tmp_dmel",
+                ax=ax_col[1],
+                add_outline=True,
+                size=35,
+                cmap="viridis",
+                title=f"Drosophila: {dmel_homolog}",
+                frameon=False,
+            )
 
-            fig.tight_layout()
-            if args.savefig:
-                fig.savefig(
-                    f"../figures/umap_znev_drosophila_with_homologs_{cell_type}.svg",
-                )
-                fig.savefig(
-                    f"../figures/umap_znev_drosophila_with_homologs_{cell_type}.png",
-                    dpi=300,
-                )
+        del adata.obs["tmp_znev"], adata.obs["tmp_dmel"]
+
+        fig.tight_layout()
+        if args.savefig:
+            fig.savefig(
+                f"../../figures/znev/umap_znev_drosophila_with_homologs_{cell_type_znev}.svg",
+            )
+            fig.savefig(
+                f"../../figures/znev/umap_znev_drosophila_with_homologs_{cell_type_znev}.png",
+                dpi=300,
+            )

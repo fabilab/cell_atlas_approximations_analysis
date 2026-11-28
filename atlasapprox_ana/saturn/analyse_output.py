@@ -247,7 +247,7 @@ def recalibrate_tree(tree, known_ca_times=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Analyse the output of SATURN.")
     parser.add_argument(
-        "--n-macro",
+        "--n-macrogenes",
         type=int,
         help="Number of macrogenes",
         default=1000,
@@ -306,13 +306,13 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     output_fdn = pathlib.Path(
-        "/mnt/data/projects/cell_atlas_approximations/reference_atlases/data/saturn/"
+        "/home/fabio/projects/compressed_atlas/cell_atlas_approximations_analysis/data/reference_atlases/saturn_outputs_full_runs/"
     )
     if args.protein_model == "esmc":
-        output_fdn = output_fdn / "saturn_output_esmc"
+        output_fdn = output_fdn.parent / "saturn_output_full_runs_esmc"
     output_fdn = (
         output_fdn
-        / f"output_nmacro{args.n_macro}_nhvg{args.n_hvg}_epochs_p{args.pretrain_epochs}_m{args.epochs}"
+        / f"output_nmacro{args.n_macrogenes}_nhvg{args.n_hvg}_epochs_p{args.pretrain_epochs}_m{args.epochs}"
     )
     if not output_fdn.exists():
         sys.exit(f"Output folder {output_fdn} does not exist")
@@ -359,7 +359,7 @@ if __name__ == "__main__":
             h5ad_fn = pathlib.Path(datum["path"])
             if str(h5ad_fn).startswith("/srv/scratch"):
                 h5ad_fn = pathlib.Path(
-                    f"/mnt/data/projects/cell_atlas_approximations/reference_atlases/data/saturn/h5ads/{species}.h5ad"
+                    f"/home/fabio/projects/compressed_atlas/cell_atlas_approximations_analysis/data/reference_atlases/saturn/h5ads/{species}.h5ad"
                 )
             if not h5ad_fn.exists():
                 print(f"File {h5ad_fn} does not exist, skipping")
@@ -950,9 +950,9 @@ if __name__ == "__main__":
         fig.suptitle(clu_name)
         fig.tight_layout()
 
-    if False:
+    if True:
         print("Plot the tree")
-        fig, ax = plt.subplots(figsize=(10, 15))
+        fig, ax = plt.subplots(figsize=(9, 9))
         Phylo.draw(
             tree,
             axes=ax,
@@ -960,9 +960,105 @@ if __name__ == "__main__":
             do_show=False,
             label_func=lambda x: x.name if x.name in species_full_names else None,
         )
+        rectangles = [
+            {
+                "name": "Plants",
+                "xy": (0, 0.5),
+                "xend": 1200,
+                "height": 3,
+                "color": "lightgreen",
+            },
+            {
+                "name": "Animals",
+                "xy": (0, 3.5),
+                "xend": 570,
+                "height": 21,
+                "color": "lightgray",
+            },
+            {
+                "name": "Ctenophora",
+                "xy": (500, 23.5),
+                "xend": 1200,
+                "height": 1,
+                "color": "lightblue",
+            },
+            {
+                "name": "Porifera",
+                "xy": (540, 21.5),
+                "xend": 1200,
+                "height": 2,
+                "color": "deeppink",
+            },
+            {
+                "name": "Placozoa",
+                "xy": (550, 20.5),
+                "xend": 1200,
+                "height": 1,
+                "color": "orange",
+            },
+            {
+                "name": "Cnidaria",
+                "xy": (570, 17.5),
+                "xend": 1200,
+                "height": 3,
+                "color": "gold",
+            },
+            {
+                "name": "Bilateria",
+                "xy": (570, 3.5),
+                "xend": 1200,
+                "height": 14,
+                "color": "gray",
+            },
+        ]
+        for datum in rectangles:
+            datum["width"] = datum["xend"] - datum["xy"][0]
+            ax.add_patch(
+                plt.Rectangle(
+                    datum["xy"],
+                    width=datum["width"],
+                    height=datum["height"],
+                    facecolor=datum["color"],
+                    alpha=0.95,
+                )
+            )
+            ax.text(
+                datum["xy"][0] + datum["width"] / 2,
+                datum["xy"][1] + datum["height"] / 2,
+                datum["name"],
+                ha="center",
+                va="center",
+                bbox=dict(
+                    facecolor="white",
+                    alpha=0.95,
+                    edgecolor="black",
+                    linewidth=1,
+                ),
+                zorder=10,
+            )
+        ax.spines["right"].set_visible(False)
+        ax.spines["left"].set_visible(False)
+        ax.spines["top"].set_visible(False)
+        ax.set_xlim(-100, 1200)
+        ax.set_xlabel("Time backwards from present (mya)")
+        ax.set_xticks([200, 700, 1200])
+        ax.set_xticklabels(["1000", "500", "0"])
+        ax.set_yticks([])
+        ax.set_ylabel("")
         fig.tight_layout()
 
+        if args.savefig:
+            fig.savefig(
+                "../../figures/tree_basal_animals.svg",
+            )
+            fig.savefig(
+                "../../figures/tree_basal_animals.png",
+                dpi=300,
+            )
+
     print("Track specific cell types across evolution")
+    # This is Figure 1C and Supplementary Figures 6 and 7
+    chosen_cell_lineage = "muscle"
     ct_groups = {
         "muscle": [
             "muscle",
@@ -1006,7 +1102,7 @@ if __name__ == "__main__":
         ],
     }
     for gname, gcell_types in ct_groups.items():
-        if gname != "immune":
+        if gname != chosen_cell_lineage:
             continue
         tmp = (
             adata.obs.groupby(["species", "cell_type"]).size().unstack(0, fill_value=0)
