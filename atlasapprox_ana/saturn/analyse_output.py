@@ -309,7 +309,7 @@ if __name__ == "__main__":
         "/home/fabio/projects/compressed_atlas/cell_atlas_approximations_analysis/data/reference_atlases/saturn_outputs_full_runs/"
     )
     if args.protein_model == "esmc":
-        output_fdn = output_fdn.parent / "saturn_output_full_runs_esmc"
+        output_fdn = output_fdn.parent / "saturn_outputs_full_runs_esmc"
     output_fdn = (
         output_fdn
         / f"output_nmacro{args.n_macrogenes}_nhvg{args.n_hvg}_epochs_p{args.pretrain_epochs}_m{args.epochs}"
@@ -950,7 +950,7 @@ if __name__ == "__main__":
         fig.suptitle(clu_name)
         fig.tight_layout()
 
-    if True:
+    if False:
         print("Plot the tree")
         fig, ax = plt.subplots(figsize=(9, 9))
         Phylo.draw(
@@ -1057,8 +1057,8 @@ if __name__ == "__main__":
             )
 
     print("Track specific cell types across evolution")
-    # This is Figure 1C and Supplementary Figures 6 and 7
-    chosen_cell_lineage = "muscle"
+    # This is Figure 1C and Supplementary Figures 6, 7, 11, 12, 13
+    chosen_cell_lineage = "neuron"
     ct_groups = {
         "muscle": [
             "muscle",
@@ -1223,14 +1223,14 @@ if __name__ == "__main__":
             fig.tight_layout()
             if args.savefig:
                 fig.savefig(
-                    f"../figures/umap_3d_tree_{gname}.svg",
+                    f"../../figures/umap_3d_tree_{gname}_esmc.svg",
                 )
                 fig.savefig(
-                    f"../figures/umap_3d_tree_{gname}.png",
+                    f"../../figures/umap_3d_tree_{gname}_esmc.png",
                     dpi=300,
                 )
 
-        if True:
+        if False:
             print(" Track pseudotime along evolutionary time in this cell type group")
             species_bait = "h_sapiens"
             time_since_ca = {}

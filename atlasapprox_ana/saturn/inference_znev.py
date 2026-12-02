@@ -43,7 +43,7 @@ training_species_dict = {key: i + 1 for i, key in enumerate(training_species_lis
 xfer_species_dict = {
     "dmel": ["d_melanogaster.h5ad", "d_melanogaster_gene_all_esm1b.pt"],
     "znev": [
-        "znev_prepared_for_SATURN-xfer.h5ad",
+        "znev_prepared_for_SATURN-xfer_king_queen.h5ad",
         "Znev_gene_all_esm1b.pt",
     ],
 }
